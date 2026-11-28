@@ -45,10 +45,10 @@ export default function LandingPage() {
 
       <div className="landingMainContainer">
         <div>
-          <h1>
+          <h2>
             <span style={{ color: "#FF9839" }}>Connect</span> with your loved
             Ones
-          </h1>
+          </h2>
 
           <p>Cover a distance by FlashMeet</p>
           <div role="button">

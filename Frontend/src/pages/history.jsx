@@ -51,7 +51,7 @@ export default function History() {
         meetings.map((e, idx) => {
           return (
             <>
-              <Card key={idx} variant="outlined">
+              <Card key={idx} variant="outlined" className="meetingHistoryCard" >
                 <CardContent>
                   <Typography
                     sx={{ fontSize: 14 }}
