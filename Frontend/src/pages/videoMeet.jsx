@@ -259,7 +259,6 @@ export default function VideoMeetComponent() {
           localVideoref.current.srcObject = stream;
         }
 
-        localVideoref.current.srcObject = stream;
 
         for (let id in connections) {
             if (id === socketIdRef.current) continue
