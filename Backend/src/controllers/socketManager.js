@@ -20,7 +20,9 @@ export const connetcToSocket = (server) => {
       if (connections[path] === undefined) {
         connections[path] = [];
       }
-      connections[path].push(socket.id); 
+      if (!connections[path].includes(socket.id)) {
+  connections[path].push(socket.id);
+}
       timeOnline[socket.id] = Date.now(); 
 
       for (let a=0; a < connections[path].length; a++) {
@@ -92,7 +94,7 @@ export const connetcToSocket = (server) => {
             }
             var index = connections[key].indexOf(socket.id);
             connections[key].splice(index, 1);
-            if (connections[key] === 0) {
+            if (connections[key].length === 0) {
               delete connections[key];
             }
           }

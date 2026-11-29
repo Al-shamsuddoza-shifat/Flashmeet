@@ -44,7 +44,7 @@ export default function VideoMeetComponent() {
 
     let [screen, setScreen] = useState();
 
-    let [showModal, setModal] = useState(true);
+    let [showModal, setModal] = useState(false);
 
     let [screenAvailable, setScreenAvailable] = useState();
 
@@ -68,64 +68,174 @@ export default function VideoMeetComponent() {
 
     // }
 
+    // useEffect(() => {
+    //     getPermissions();
+    // },[])
     useEffect(() => {
-        getPermissions();
-    },[])
+      getPermissions();
 
-    let getDislayMedia = () => {
-        if (screen) {
-            if (navigator.mediaDevices.getDisplayMedia) {
-                navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
-                    .then(getDislayMediaSuccess)
-                    .then((stream) => { })
-                    .catch((e) => console.log(e))
-            }
+      return () => {
+        // Stop local media tracks
+        window.localStream?.getTracks().forEach((track) => {
+          track.stop();
+        });
+
+        // Close all peer connections
+        Object.values(connections).forEach((connection) => {
+          connection.close();
+        });
+
+        connections = {};
+
+        // Disconnect socket
+        socketRef.current?.disconnect();
+
+        socketRef.current = null;
+      };
+    }, []);
+
+    // let getDislayMedia = () => {
+    //     if (screen) {
+    //         if (navigator.mediaDevices.getDisplayMedia) {
+    //             navigator.mediaDevices.getDisplayMedia({ video: true, audio: true })
+    //                 .then(getDislayMediaSuccess)
+    //                 .then((stream) => { })
+    //                 .catch((e) => console.log(e))
+    //         }
+    //     }
+    // }
+    let getDislayMedia = async () => {
+      if (screen) {
+        try {
+          if (!navigator.mediaDevices?.getDisplayMedia) {
+            console.log("Screen sharing is not supported");
+            setScreen(false);
+            return;
+          }
+
+          const stream = await navigator.mediaDevices.getDisplayMedia({
+            video: true,
+            audio: true,
+          });
+
+          getDislayMediaSuccess(stream);
+        } catch (error) {
+          console.log("Screen sharing error:", error);
+          setScreen(false);
         }
-    }
+      } else {
+        try {
+          window.localStream?.getTracks().forEach((track) => track.stop());
+        } catch (error) {
+          console.log(error);
+        }
+
+        getUserMedia();
+      }
+    };
+
+    // const getPermissions = async () => {
+    //     try {
+    //         const videoPermission = await navigator.mediaDevices.getUserMedia({ video: true });
+    //         if (videoPermission) {
+    //             setVideoAvailable(true);
+    //         } else {
+    //             setVideoAvailable(false);
+    //         }
+
+    //         const audioPermission = await navigator.mediaDevices.getUserMedia({ audio: true });
+    //         if (audioPermission) {
+    //             setAudioAvailable(true);
+    //         } else {
+    //             setAudioAvailable(false);
+    //         }
+
+    //         if (navigator.mediaDevices.getDisplayMedia) {
+    //             setScreenAvailable(true);
+    //         } else {
+    //             setScreenAvailable(false);
+    //         }
+
+    //         if (videoAvailable || audioAvailable) {
+    //             const userMediaStream = await navigator.mediaDevices.getUserMedia({ video: videoAvailable, audio: audioAvailable });
+    //             if (userMediaStream) {
+    //                 window.localStream = userMediaStream;
+    //                 if (localVideoref.current) {
+    //                     localVideoref.current.srcObject = userMediaStream;
+    //                 }
+    //             }
+    //         }
+    //     } catch (error) {
+    //         console.log(error);
+    //     }
+    // };
 
     const getPermissions = async () => {
-        try {
-            const videoPermission = await navigator.mediaDevices.getUserMedia({ video: true });
-            if (videoPermission) {
-                setVideoAvailable(true);
-            } else {
-                setVideoAvailable(false);
-            }
+      let videoPermission = false;
+      let audioPermission = false;
 
-            const audioPermission = await navigator.mediaDevices.getUserMedia({ audio: true });
-            if (audioPermission) {
-                setAudioAvailable(true);
-            } else {
-                setAudioAvailable(false);
-            }
-
-            if (navigator.mediaDevices.getDisplayMedia) {
-                setScreenAvailable(true);
-            } else {
-                setScreenAvailable(false);
-            }
-
-            if (videoAvailable || audioAvailable) {
-                const userMediaStream = await navigator.mediaDevices.getUserMedia({ video: videoAvailable, audio: audioAvailable });
-                if (userMediaStream) {
-                    window.localStream = userMediaStream;
-                    if (localVideoref.current) {
-                        localVideoref.current.srcObject = userMediaStream;
-                    }
-                }
-            }
-        } catch (error) {
-            console.log(error);
+      try {
+        if (!navigator.mediaDevices?.getUserMedia) {
+          throw new Error("Media devices are not supported");
         }
+
+        // Check camera permission
+        try {
+          const videoStream = await navigator.mediaDevices.getUserMedia({
+            video: true,
+          });
+
+          videoPermission = true;
+
+          videoStream.getTracks().forEach((track) => track.stop());
+        } catch (error) {
+          videoPermission = false;
+          console.log("Camera permission:", error);
+        }
+
+        // Check microphone permission
+        try {
+          const audioStream = await navigator.mediaDevices.getUserMedia({
+            audio: true,
+          });
+
+          audioPermission = true;
+
+          audioStream.getTracks().forEach((track) => track.stop());
+        } catch (error) {
+          audioPermission = false;
+          console.log("Microphone permission:", error);
+        }
+
+        setVideoAvailable(videoPermission);
+        setAudioAvailable(audioPermission);
+
+        setScreenAvailable(!!navigator.mediaDevices.getDisplayMedia);
+
+        // Initialize preview stream
+        if (videoPermission || audioPermission) {
+          const userMediaStream = await navigator.mediaDevices.getUserMedia({
+            video: videoPermission,
+            audio: audioPermission,
+          });
+
+          window.localStream = userMediaStream;
+
+          if (localVideoref.current) {
+            localVideoref.current.srcObject = userMediaStream;
+          }
+        }
+      } catch (error) {
+        console.log("Permission initialization error:", error);
+      }
     };
 
     useEffect(() => {
         if (video !== undefined && audio !== undefined) {
             getUserMedia();
         }
-
-
     }, [video, audio])
+
     let getMedia = () => {
         setVideo(videoAvailable);
         setAudio(audioAvailable);
@@ -141,8 +251,15 @@ export default function VideoMeetComponent() {
             window.localStream.getTracks().forEach(track => track.stop())
         } catch (e) { console.log(e) }
 
-        window.localStream = stream
-        localVideoref.current.srcObject = stream
+        // window.localStream = stream
+        // localVideoref.current.srcObject = stream
+        window.localStream = stream;
+
+        if (localVideoref.current) {
+          localVideoref.current.srcObject = stream;
+        }
+
+        localVideoref.current.srcObject = stream;
 
         for (let id in connections) {
             if (id === socketIdRef.current) continue
@@ -185,19 +302,44 @@ export default function VideoMeetComponent() {
         })
     }
 
+    // let getUserMedia = () => {
+    //     if ((video && videoAvailable) || (audio && audioAvailable)) {
+    //         navigator.mediaDevices.getUserMedia({ video: video, audio: audio })
+    //             .then(getUserMediaSuccess)
+    //             .then((stream) => { })
+    //             .catch((e) => console.log(e))
+    //     } else {
+    //         try {
+    //             let tracks = localVideoref.current.srcObject.getTracks()
+    //             tracks.forEach(track => track.stop())
+    //         } catch (e) { }
+    //     }
+    // }
     let getUserMedia = () => {
-        if ((video && videoAvailable) || (audio && audioAvailable)) {
-            navigator.mediaDevices.getUserMedia({ video: video, audio: audio })
-                .then(getUserMediaSuccess)
-                .then((stream) => { })
-                .catch((e) => console.log(e))
-        } else {
-            try {
-                let tracks = localVideoref.current.srcObject.getTracks()
-                tracks.forEach(track => track.stop())
-            } catch (e) { }
+      if ((video && videoAvailable) || (audio && audioAvailable)) {
+        navigator.mediaDevices
+          .getUserMedia({
+            video: video && videoAvailable,
+            audio: audio && audioAvailable,
+          })
+          .then(getUserMediaSuccess)
+          .catch((error) => {
+            console.log("Get user media error:", error);
+          });
+      } else {
+        try {
+          window.localStream?.getTracks().forEach((track) => {
+            track.stop();
+          });
+
+          if (localVideoref.current) {
+            localVideoref.current.srcObject = null;
+          }
+        } catch (error) {
+          console.log(error);
         }
-    }
+      }
+    };
 
 
 
@@ -242,27 +384,90 @@ export default function VideoMeetComponent() {
         })
     }
 
-    let gotMessageFromServer = (fromId, message) => {
-        var signal = JSON.parse(message)
+    const pendingCandidates = {};
 
-        if (fromId !== socketIdRef.current) {
-            if (signal.sdp) {
-                connections[fromId].setRemoteDescription(new RTCSessionDescription(signal.sdp)).then(() => {
-                    if (signal.sdp.type === 'offer') {
-                        connections[fromId].createAnswer().then((description) => {
-                            connections[fromId].setLocalDescription(description).then(() => {
-                                socketRef.current.emit('signal', fromId, JSON.stringify({ 'sdp': connections[fromId].localDescription }))
-                            }).catch(e => console.log(e))
-                        }).catch(e => console.log(e))
-                    }
-                }).catch(e => console.log(e))
+    // let gotMessageFromServer = (fromId, message) => {
+    //     var signal = JSON.parse(message)
+
+    //     if (fromId !== socketIdRef.current) {
+    //         if (signal.sdp) {
+    //             connections[fromId].setRemoteDescription(new RTCSessionDescription(signal.sdp)).then(() => {
+    //                 if (signal.sdp.type === 'offer') {
+    //                     connections[fromId].createAnswer().then((description) => {
+    //                         connections[fromId].setLocalDescription(description).then(() => {
+    //                             socketRef.current.emit('signal', fromId, JSON.stringify({ 'sdp': connections[fromId].localDescription }))
+    //                         }).catch(e => console.log(e))
+    //                     }).catch(e => console.log(e))
+    //                 }
+    //             }).catch(e => console.log(e))
+    //         }
+
+    //         if (signal.ice) {
+    //             connections[fromId].addIceCandidate(new RTCIceCandidate(signal.ice)).catch(e => console.log(e))
+    //         }
+    //     }
+    // }
+    let gotMessageFromServer = async (fromId, message) => {
+      let signal;
+
+      try {
+        signal = JSON.parse(message);
+      } catch (error) {
+        console.log("Invalid signal:", error);
+        return;
+      }
+
+      const connection = connections[fromId];
+
+      if (!connection || fromId === socketIdRef.current) {
+        return;
+      }
+
+      try {
+        if (signal.sdp) {
+          await connection.setRemoteDescription(
+            new RTCSessionDescription(signal.sdp),
+          );
+
+          // Process pending ICE candidates
+          if (pendingCandidates[fromId]) {
+            for (const candidate of pendingCandidates[fromId]) {
+              await connection.addIceCandidate(new RTCIceCandidate(candidate));
             }
 
-            if (signal.ice) {
-                connections[fromId].addIceCandidate(new RTCIceCandidate(signal.ice)).catch(e => console.log(e))
-            }
+            delete pendingCandidates[fromId];
+          }
+
+          if (signal.sdp.type === "offer") {
+            const description = await connection.createAnswer();
+
+            await connection.setLocalDescription(description);
+
+            socketRef.current.emit(
+              "signal",
+              fromId,
+              JSON.stringify({
+                sdp: connection.localDescription,
+              }),
+            );
+          }
         }
-    }
+
+        if (signal.ice) {
+          if (connection.remoteDescription?.type) {
+            await connection.addIceCandidate(new RTCIceCandidate(signal.ice));
+          } else {
+            if (!pendingCandidates[fromId]) {
+              pendingCandidates[fromId] = [];
+            }
+
+            pendingCandidates[fromId].push(signal.ice);
+          }
+        }
+      } catch (error) {
+        console.log("WebRTC signaling error:", error);
+      }
+    };
 
 
 
@@ -278,12 +483,30 @@ export default function VideoMeetComponent() {
 
             socketRef.current.on('chat-message', addMessage)
 
-            socketRef.current.on('user-left', (id) => {
-                setVideos((videos) => videos.filter((video) => video.socketId !== id))
-            })
+            socketRef.current.on("user-left", (id) => {
+              setVideos((videos) =>
+                videos.filter((video) => video.socketId !== id),
+              );
+
+              videoRef.current = videoRef.current.filter(
+                (video) => video.socketId !== id,
+              );
+
+              if (connections[id]) {
+                connections[id].close();
+                delete connections[id];
+              }
+
+              delete pendingCandidates[id];
+            });
 
             socketRef.current.on('user-joined', (id, clients) => {
                 clients.forEach((socketListId) => {
+                    if (
+                      socketListId === socketIdRef.current ||
+                      connections[socketListId]
+                    )
+                    return;
 
                     connections[socketListId] = new RTCPeerConnection(peerConfigConnections)
                     // Wait for their ice candidate       
@@ -389,13 +612,39 @@ export default function VideoMeetComponent() {
         setScreen(!screen);
     }
 
+    // let handleEndCall = () => {
+    //     try {
+    //         let tracks = localVideoref.current.srcObject.getTracks()
+    //         tracks.forEach(track => track.stop())
+    //     } catch (e) { }
+    //     routeTo("/home");
+    // }
     let handleEndCall = () => {
-        try {
-            let tracks = localVideoref.current.srcObject.getTracks()
-            tracks.forEach(track => track.stop())
-        } catch (e) { }
-        routeTo("/home");
-    }
+      try {
+        window.localStream?.getTracks().forEach((track) => {
+          track.stop();
+        });
+      } catch (error) {
+        console.log(error);
+      }
+
+      Object.values(connections).forEach((connection) => {
+        connection.close();
+      });
+
+      connections = {};
+
+      Object.keys(pendingCandidates).forEach((key) => {
+        delete pendingCandidates[key];
+      });
+
+      videoRef.current = [];
+      setVideos([]);
+
+      socketRef.current?.disconnect();
+
+      routeTo("/home");
+    };
 
     let openChat = () => {
         setModal(true);
@@ -574,7 +823,7 @@ export default function VideoMeetComponent() {
           <video
             data-socket={video.socketId}
             ref={(ref) => {
-              if (ref && video.stream) {
+              if (ref && video.stream && ref.srcObject !== video.stream) {
                 ref.srcObject = video.stream;
               }
             }}
