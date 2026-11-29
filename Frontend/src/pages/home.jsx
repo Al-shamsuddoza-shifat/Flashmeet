@@ -72,9 +72,10 @@ function HomeComponent() {
                 id="outlined-basic"
                 label="Meeting Code"
                 variant="outlined"
+                required
               />
               <Button onClick={handleJoinVideoCall} variant="contained">
-                Join
+                Join 
               </Button>
             </div>
           </div>
