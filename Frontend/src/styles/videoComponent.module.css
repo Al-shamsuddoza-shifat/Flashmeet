@@ -264,7 +264,7 @@
   }
 
   .meetUserVideo {
-    width: 125px;
+    width: 150px;
     height: 100px;
     right: 12px;
     bottom: 180px;
@@ -274,7 +274,7 @@
     bottom: 15px;
     gap: 8px;
     padding: 9px 13px;
-    margin-bottom: 2rem;
+    margin-bottom: 3.5rem;
   }
 
   .controlButton {
